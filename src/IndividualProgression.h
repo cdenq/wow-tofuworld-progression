@@ -420,6 +420,8 @@ public:
     std::string tofuModeSource, tofuInitSource;
     uint32 tofuModeIndex, tofuLevelTokenItem;
     bool tofuLoginEnabledMessage;
+    // Tofu: IndividualProgression.Tofu.VanillaPvpRanks.Enable. Off: the vanilla rank titles, rank quests 66101 to 66114, and lifetime rank are never granted or removed here (the Journal's PvP rank award does it).
+    bool tofuVanillaPvpRanks = true;
     bool isProgressionCharacter(Player* player);
     void ApplyTofuMode(Player* player);
     void SetProgressionMode(Player* player, bool on);

@@ -1239,7 +1239,8 @@ public:
                 sIndividualProgression->checkIPProgression(player);
         }
 
-        if (!sIndividualProgression->isBotAccount(player) || sIndividualProgression->BotAccountsEarnPvPTitles)
+        // Tofu: IndividualProgression.Tofu.VanillaPvpRanks.Enable = 0 leaves rank titles to the Journal.
+        if (sIndividualProgression->tofuVanillaPvpRanks && (!sIndividualProgression->isBotAccount(player) || sIndividualProgression->BotAccountsEarnPvPTitles))
         {
             sIndividualProgression->AwardEarnedVanillaPvpTitles(player);
             sIndividualProgression->CleanUpVanillaPvpTitles(player);

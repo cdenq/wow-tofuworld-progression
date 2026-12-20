@@ -1221,6 +1221,7 @@ private:
         sIndividualProgression->tofuInitSource = sConfigMgr->GetOption<std::string>("IndividualProgression.Tofu.InitSettingSource", "mod-tofu-progression");
         sIndividualProgression->tofuLevelTokenItem = sConfigMgr->GetOption<uint32>("IndividualProgression.Tofu.LevelTokenItem", 701001);
         sIndividualProgression->tofuLoginEnabledMessage = sConfigMgr->GetOption<bool>("IndividualProgression.Tofu.LoginEnabledMessage", false);
+        sIndividualProgression->tofuVanillaPvpRanks = sConfigMgr->GetOption<bool>("IndividualProgression.Tofu.VanillaPvpRanks.Enable", true);
     }
 
     static void LoadXpValues()
