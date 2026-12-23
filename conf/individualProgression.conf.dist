@@ -557,7 +557,7 @@ IndividualProgression.sharedFactionIdsRegex = "59|270|349|509|510|529|576|589|60
 #        Default:     1 (upstream behavior)
 #
 # IndividualProgression.Tofu.Eras.Enable
-#        Description: Show each player the open world of its own era: vanilla mob placement, patrols, and abilities until Naxxramas 40 is done, TBC's until Sunwell is done, then 3.3.5a's. 0 puts everyone in the 3.3.5a world. A change reaches a player at its next zone change, map change, or login.
+#        Description: Show each player the open world of its own era: vanilla mob placement and patrols until Naxxramas 40 is done, TBC's until Sunwell is done, then 3.3.5a's. 0 puts everyone in the 3.3.5a world. A change reaches a player at its next zone change, map change, or login.
 #        Default:     0
 #
 IndividualProgression.Tofu.ModeSettingSource = "mod-challenge-modes"
