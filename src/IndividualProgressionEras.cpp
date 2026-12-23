@@ -1,11 +1,13 @@
 // Tofu Worldview: vanilla, TBC, and Wrath versions of the open world, by progression.
 //
-// Every player carries one era phase bit on top of the phases the game gives. Spawns that every era shares stay in phase 1; a spawn that belongs to some eras only has just those era bits (the tofu_*_eras_* files in wow-tofuworld-internal, sql/db_world).
+// The era bits divide phase 1: every player who is in phase 1 also carries the bit of its era, and a player whom a quest or an encounter takes out of phase 1 carries none, so those phases separate players as they always did. Spawns that every era shares stay in phase 1 and carry all three bits, so they fight, help, and find the era-only ones; a spawn that belongs to some eras only has just those era bits (the tofu_*_eras_* files in wow-tofuworld-internal, sql/db_world).
 // With IndividualProgression.Tofu.Eras.Enable = 0 everyone gets the Wrath bit, which is the 3.3.5a world.
 #include "Chat.h"
+#include "Creature.h"
 #include "GlobalScript.h"
 #include "Group.h"
 #include "IndividualProgression.h"
+#include "Pet.h"
 #include "Player.h"
 
 namespace
@@ -42,13 +44,13 @@ void IndividualProgression::RefreshEra(Player* player) const
     if (!player || !player->IsInWorld() || player->IsGameMaster())
         return;
 
-    uint32 const eraBit = 1u << (ERA_PHASE_SHIFT + GetEra(player));
-    if ((player->GetPhaseMask() & ERA_PHASE_ALL) == eraBit)
-        return;
-
     uint32 phase = player->GetPhaseByAuras();
     if (!phase)
         phase = PHASEMASK_NORMAL;
+
+    uint32 const eraBit = (phase & PHASEMASK_NORMAL) ? 1u << (ERA_PHASE_SHIFT + GetEra(player)) : 0;
+    if ((player->GetPhaseMask() & ERA_PHASE_ALL) == eraBit)
+        return;
 
     player->SetPhaseMask(phase | eraBit, true);
     player->m_last_notify_position.Relocate(-5000.0f, -5000.0f, -5000.0f); // as the core's phase auras do, so everything around is looked at again
@@ -59,25 +61,58 @@ class IndividualProgressionEras_GlobalScript : public GlobalScript
 public:
     IndividualProgressionEras_GlobalScript() : GlobalScript("IndividualProgressionEras_GlobalScript", { GLOBALHOOK_ON_BEFORE_WORLDOBJECT_SET_PHASEMASK }) { }
 
-    // Every phase change of a player, pet, or summon keeps the owner's era bit, so quest phases add to the era instead of replacing it.
     void OnBeforeWorldObjectSetPhaseMask(WorldObject const* object, uint32& /*oldPhaseMask*/, uint32& newPhaseMask, bool& /*useCombinedPhases*/, bool& /*update*/) override
     {
         if (newPhaseMask == uint32(PHASEMASK_ANYWHERE))
             return;
 
-        Player const* player = object->ToPlayer();
-        if (!player)
+        if (Player const* player = object->ToPlayer())
         {
-            // Creatures being created are not in the world yet and take their creator's phase, which already holds the bit.
-            Unit const* unit = object->ToUnit();
-            if (!unit || !unit->IsInWorld() || !unit->GetCharmerOrOwnerGUID().IsPlayer())
-                return;
-            player = unit->GetCharmerOrOwnerPlayerOrPlayerItself();
-            if (!player)
-                return;
+            newPhaseMask = WithEra(newPhaseMask, player);
+            return;
         }
 
-        newPhaseMask = (newPhaseMask & ~ERA_PHASE_ALL) | (1u << (ERA_PHASE_SHIFT + sIndividualProgression->GetEra(player)));
+        if (Creature const* creature = object->ToCreature())
+        {
+            // A pet is always where its owner is, also right after an era-only beast was tamed.
+            if (creature->IsPet())
+            {
+                if (Player const* owner = static_cast<Pet const*>(creature)->GetOwner())
+                    newPhaseMask = owner->GetPhaseMask();
+                return;
+            }
+
+            // An era-only spawn never leaves its era, also when a player charms it and passes on its own phase.
+            CreatureData const* data = creature->GetCreatureData();
+            if (data && !(data->phaseMask & PHASEMASK_NORMAL) && (data->phaseMask & ERA_PHASE_ALL))
+            {
+                newPhaseMask = data->phaseMask;
+                return;
+            }
+
+            // Totems, guardians, and other summons in the world follow their owner. While they are created they take the summoner's mask, which already has the bit.
+            if (creature->IsInWorld() && creature->GetCharmerOrOwnerGUID().IsPlayer())
+            {
+                if (Player const* owner = creature->GetCharmerOrOwnerPlayerOrPlayerItself())
+                    newPhaseMask = WithEra(newPhaseMask, owner);
+                return;
+            }
+        }
+        else if (!object->ToGameObject())
+            return;
+
+        // Shared creatures and objects belong to every era.
+        if ((newPhaseMask & PHASEMASK_NORMAL) && !(newPhaseMask & ERA_PHASE_ALL))
+            newPhaseMask |= ERA_PHASE_ALL;
+    }
+
+private:
+    static uint32 WithEra(uint32 phaseMask, Player const* player)
+    {
+        uint32 const base = phaseMask & ~ERA_PHASE_ALL;
+        if (base & PHASEMASK_NORMAL)
+            return base | (1u << (ERA_PHASE_SHIFT + sIndividualProgression->GetEra(player)));
+        return base ? base : phaseMask;
     }
 };
 
@@ -98,7 +133,7 @@ public:
 
     void OnAddMember(Group* group, ObjectGuid guid) override
     {
-        if (!sIndividualProgression->tofuEras || !group)
+        if (!sIndividualProgression->tofuEras || !group || group->isBGGroup() || group->isBFGroup())
             return;
 
         Player* added = ObjectAccessor::FindPlayer(guid);
