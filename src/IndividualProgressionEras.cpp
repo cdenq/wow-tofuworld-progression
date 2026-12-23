@@ -9,6 +9,7 @@
 #include "IndividualProgression.h"
 #include "Pet.h"
 #include "Player.h"
+#include "UnitScript.h"
 
 namespace
 {
@@ -44,16 +45,67 @@ void IndividualProgression::RefreshEra(Player* player) const
     if (!player || !player->IsInWorld() || player->IsGameMaster())
         return;
 
-    uint32 phase = player->GetPhaseByAuras();
-    if (!phase)
-        phase = PHASEMASK_NORMAL;
+    uint32 const current = player->GetPhaseMask();
+    uint32 const phase = current & ~ERA_PHASE_ALL;
+    if (current == uint32(PHASEMASK_ANYWHERE) || !(phase & PHASEMASK_NORMAL)) // outside phase 1 a player has no era bit
+        return;
 
-    uint32 const eraBit = (phase & PHASEMASK_NORMAL) ? 1u << (ERA_PHASE_SHIFT + GetEra(player)) : 0;
-    if ((player->GetPhaseMask() & ERA_PHASE_ALL) == eraBit)
+    uint32 const eraBit = 1u << (ERA_PHASE_SHIFT + GetEra(player));
+    if ((current & ERA_PHASE_ALL) == eraBit)
         return;
 
     player->SetPhaseMask(phase | eraBit, true);
     player->m_last_notify_position.Relocate(-5000.0f, -5000.0f, -5000.0f); // as the core's phase auras do, so everything around is looked at again
+}
+
+namespace
+{
+    uint32 WithEra(uint32 phaseMask, Player const* player)
+    {
+        uint32 const base = phaseMask & ~ERA_PHASE_ALL;
+        if (base & PHASEMASK_NORMAL)
+            return base | (1u << (ERA_PHASE_SHIFT + sIndividualProgression->GetEra(player)));
+        return base ? base : phaseMask;
+    }
+
+    // The mask an object really gets when the game asks for phaseMask.
+    uint32 EraMask(WorldObject const* object, uint32 phaseMask)
+    {
+        if (phaseMask == uint32(PHASEMASK_ANYWHERE))
+            return phaseMask;
+
+        if (Player const* player = object->ToPlayer())
+            return WithEra(phaseMask, player);
+
+        if (Creature const* creature = object->ToCreature())
+        {
+            // A pet is always where its owner is, also right after an era-only beast was tamed.
+            if (creature->IsPet())
+            {
+                Player const* owner = static_cast<Pet const*>(creature)->GetOwner();
+                return owner ? owner->GetPhaseMask() : phaseMask;
+            }
+
+            // An era-only spawn never leaves its era, also when a player charms it and passes on its own phase.
+            CreatureData const* data = creature->GetCreatureData();
+            if (data && !(data->phaseMask & PHASEMASK_NORMAL) && (data->phaseMask & ERA_PHASE_ALL))
+                return data->phaseMask;
+
+            // Totems, guardians, and other summons in the world follow their owner. While they are created they take the summoner's mask, which already has the bit.
+            if (creature->IsInWorld() && creature->GetCharmerOrOwnerGUID().IsPlayer())
+            {
+                Player const* owner = creature->GetCharmerOrOwnerPlayerOrPlayerItself();
+                return owner ? WithEra(phaseMask, owner) : phaseMask;
+            }
+        }
+        else if (!object->ToGameObject())
+            return phaseMask;
+
+        // Shared creatures and objects belong to every era.
+        if ((phaseMask & PHASEMASK_NORMAL) && !(phaseMask & ERA_PHASE_ALL))
+            return phaseMask | ERA_PHASE_ALL;
+        return phaseMask;
+    }
 }
 
 class IndividualProgressionEras_GlobalScript : public GlobalScript
@@ -63,56 +115,19 @@ public:
 
     void OnBeforeWorldObjectSetPhaseMask(WorldObject const* object, uint32& /*oldPhaseMask*/, uint32& newPhaseMask, bool& /*useCombinedPhases*/, bool& /*update*/) override
     {
-        if (newPhaseMask == uint32(PHASEMASK_ANYWHERE))
-            return;
-
-        if (Player const* player = object->ToPlayer())
-        {
-            newPhaseMask = WithEra(newPhaseMask, player);
-            return;
-        }
-
-        if (Creature const* creature = object->ToCreature())
-        {
-            // A pet is always where its owner is, also right after an era-only beast was tamed.
-            if (creature->IsPet())
-            {
-                if (Player const* owner = static_cast<Pet const*>(creature)->GetOwner())
-                    newPhaseMask = owner->GetPhaseMask();
-                return;
-            }
-
-            // An era-only spawn never leaves its era, also when a player charms it and passes on its own phase.
-            CreatureData const* data = creature->GetCreatureData();
-            if (data && !(data->phaseMask & PHASEMASK_NORMAL) && (data->phaseMask & ERA_PHASE_ALL))
-            {
-                newPhaseMask = data->phaseMask;
-                return;
-            }
-
-            // Totems, guardians, and other summons in the world follow their owner. While they are created they take the summoner's mask, which already has the bit.
-            if (creature->IsInWorld() && creature->GetCharmerOrOwnerGUID().IsPlayer())
-            {
-                if (Player const* owner = creature->GetCharmerOrOwnerPlayerOrPlayerItself())
-                    newPhaseMask = WithEra(newPhaseMask, owner);
-                return;
-            }
-        }
-        else if (!object->ToGameObject())
-            return;
-
-        // Shared creatures and objects belong to every era.
-        if ((newPhaseMask & PHASEMASK_NORMAL) && !(newPhaseMask & ERA_PHASE_ALL))
-            newPhaseMask |= ERA_PHASE_ALL;
+        newPhaseMask = EraMask(object, newPhaseMask);
     }
+};
 
-private:
-    static uint32 WithEra(uint32 phaseMask, Player const* player)
+class IndividualProgressionEras_UnitScript : public UnitScript
+{
+public:
+    IndividualProgressionEras_UnitScript() : UnitScript("IndividualProgressionEras_UnitScript", true, { UNITHOOK_CAN_SET_PHASE_MASK }) { }
+
+    // The core skips a change to the mask a unit already has; its test does not know the era bits.
+    bool CanSetPhaseMask(Unit const* unit, uint32 newPhaseMask, bool /*update*/) override
     {
-        uint32 const base = phaseMask & ~ERA_PHASE_ALL;
-        if (base & PHASEMASK_NORMAL)
-            return base | (1u << (ERA_PHASE_SHIFT + sIndividualProgression->GetEra(player)));
-        return base ? base : phaseMask;
+        return EraMask(unit, newPhaseMask) != unit->GetPhaseMask();
     }
 };
 
@@ -167,6 +182,7 @@ private:
 void AddSC_mod_individual_progression_eras()
 {
     new IndividualProgressionEras_GlobalScript();
+    new IndividualProgressionEras_UnitScript();
     new IndividualProgressionEras_PlayerScript();
     new IndividualProgressionEras_GroupScript();
 }
