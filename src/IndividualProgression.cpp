@@ -69,6 +69,7 @@ void IndividualProgression::UpdateProgressionState(Player* player, ProgressionSt
             player->CompleteQuest(PROGRESSION_QUEST);
             player->RewardQuest(quest, 0, player, false, false);
         }
+        RefreshEra(player);
     }
 }
 
@@ -99,6 +100,8 @@ void IndividualProgression::ForceUpdateProgressionState(Player* player, Progress
         player->CompleteQuest(PROGRESSION_QUEST);
         player->RewardQuest(quest, 0, player, false, false);
     }
+
+    sIndividualProgression->RefreshEra(player);
 }
 
 void IndividualProgression::CheckAdjustments(Player* player) const
@@ -1222,6 +1225,7 @@ private:
         sIndividualProgression->tofuLevelTokenItem = sConfigMgr->GetOption<uint32>("IndividualProgression.Tofu.LevelTokenItem", 701001);
         sIndividualProgression->tofuLoginEnabledMessage = sConfigMgr->GetOption<bool>("IndividualProgression.Tofu.LoginEnabledMessage", false);
         sIndividualProgression->tofuVanillaPvpRanks = sConfigMgr->GetOption<bool>("IndividualProgression.Tofu.VanillaPvpRanks.Enable", true);
+        sIndividualProgression->tofuEras = sConfigMgr->GetOption<bool>("IndividualProgression.Tofu.Eras.Enable", false);
     }
 
     static void LoadXpValues()

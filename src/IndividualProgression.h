@@ -243,6 +243,14 @@ enum ProgressionState : uint8         // Progression stands for what has been co
     PROGRESSION_WOTLK_TIER_5    = 18
 };
 
+// Tofu: the version of the open world a player sees (IndividualProgressionEras.cpp).
+enum ProgressionEra : uint8
+{
+    ERA_VANILLA = 0, // before Naxxramas 40 is done
+    ERA_TBC     = 1, // before Sunwell is done
+    ERA_WRATH   = 2  // everyone else: free characters, ungrouped random and addclass bots
+};
+
 enum RandomDungeonIds : uint16
 {
     // Values from LFGDungeons.dbc
@@ -422,6 +430,10 @@ public:
     bool tofuLoginEnabledMessage;
     // Tofu: IndividualProgression.Tofu.VanillaPvpRanks.Enable. Off: the vanilla rank titles, rank quests 66101 to 66114, and lifetime rank are never granted or removed here (the Journal's PvP rank award does it).
     bool tofuVanillaPvpRanks = true;
+    // Tofu: IndividualProgression.Tofu.Eras.Enable. Off: everyone is in ERA_WRATH.
+    bool tofuEras = false;
+    ProgressionEra GetEra(Player const* player) const;
+    void RefreshEra(Player* player) const;
     bool isProgressionCharacter(Player* player);
     void ApplyTofuMode(Player* player);
     void SetProgressionMode(Player* player, bool on);

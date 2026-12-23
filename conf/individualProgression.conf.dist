@@ -556,9 +556,14 @@ IndividualProgression.sharedFactionIdsRegex = "59|270|349|509|510|529|576|589|60
 #        Description: Grant and clean up the vanilla PvP rank titles 1 to 14, the hidden rank quests 66101 to 66114, and the lifetime highest rank at each map change, from the character's own lifetime honorable kills (VanillaPvpKillRequirement.*). 0 turns all of it off: nothing is granted or removed here, and the VanillaPvp* keys do nothing.
 #        Default:     1 (upstream behavior)
 #
+# IndividualProgression.Tofu.Eras.Enable
+#        Description: Show each player the open world of its own era: vanilla mob placement, patrols, and abilities until Naxxramas 40 is done, TBC's until Sunwell is done, then 3.3.5a's. 0 puts everyone in the 3.3.5a world. A change reaches a player at its next zone change, map change, or login.
+#        Default:     0
+#
 IndividualProgression.Tofu.ModeSettingSource = "mod-challenge-modes"
 IndividualProgression.Tofu.ModeSettingIndex = 10
 IndividualProgression.Tofu.InitSettingSource = "mod-tofu-progression"
 IndividualProgression.Tofu.LevelTokenItem = 701001
 IndividualProgression.Tofu.LoginEnabledMessage = 0
 IndividualProgression.Tofu.VanillaPvpRanks.Enable = 1
+IndividualProgression.Tofu.Eras.Enable = 0
