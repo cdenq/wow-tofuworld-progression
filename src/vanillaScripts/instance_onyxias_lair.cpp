@@ -65,7 +65,7 @@ public:
                         go->CastSpell((Unit*)nullptr, 17646);
 
                     if (Creature* onyxia = GetCreature(DATA_ONYXIA))
-                        onyxia->AI()->DoAction(-1);
+                        onyxia->AI()->DoAction(instance->GetDifficulty() == RAID_DIFFICULTY_10MAN_HEROIC ? -1 : 1); // Tofu: the level 80 boss counts a whelp for Many Whelps! Handle It! on action 1 only (ACTION_WHELP_SUMMONED in the core's boss_onyxia.cpp)
 
                     break;
             }
@@ -83,7 +83,8 @@ public:
             }
             else if (type == DATA_ONYXIA && state == DONE)
             {
-                DoUpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_COMPLETE_QUEST, 7495, 1);
+                if (instance->GetDifficulty() == RAID_DIFFICULTY_10MAN_HEROIC) // Tofu: Onyxia's Lair (Level 60) is for the level 60 version only
+                    DoUpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_COMPLETE_QUEST, 7495, 1);
             }
 
             return true;
